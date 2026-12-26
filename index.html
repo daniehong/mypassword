@@ -38,6 +38,9 @@
             to { opacity: 1; transform: translate(-50%, 0); }
         }
         .toast-in { animation: toastIn 0.18s ease-out; }
+        .drag-handle { touch-action: none; cursor: grab; user-select: none; -webkit-user-select: none; }
+        .drag-handle:active { cursor: grabbing; }
+        .is-dragging-row { opacity: 0.92; background: rgba(245, 158, 11, 0.12) !important; box-shadow: 0 8px 20px rgba(0,0,0,0.12); position: relative; z-index: 10; border-radius: 12px; }
     </style>
 </head>
 <body class="bg-stone-100 text-stone-900 dark:bg-stone-950 dark:text-stone-100 min-h-screen font-sans antialiased transition-colors duration-150">
@@ -155,6 +158,12 @@
                         </button>
                     </div>
 
+                    <!-- Reorder Mode Banner -->
+                    <div id="moveModeBar" class="hidden px-4 py-2.5 bg-amber-50 dark:bg-amber-950/50 border-b border-amber-200 dark:border-amber-800/60 flex items-center justify-between gap-2">
+                        <span class="text-xs font-semibold text-amber-800 dark:text-amber-200">≡ 핸들을 잡고 다른 카테고리로 끌면 자동 변경돼</span>
+                        <button type="button" id="exitMoveModeBtn" class="shrink-0 px-3 py-1 rounded-lg bg-amber-500 hover:bg-amber-600 text-white text-xs font-semibold transition">완료</button>
+                    </div>
+
                     <!-- Categorized List with Divider Lines -->
                     <div id="listRoot"></div>
 
@@ -232,10 +241,16 @@
                 <div id="detailTagsWrap" class="hidden flex flex-wrap gap-1.5 pt-1"></div>
             </div>
 
-            <div class="mt-4 pt-3 border-t border-stone-200 dark:border-stone-800 flex items-center justify-end gap-2">
-                <span id="detailFavHint" class="mr-auto text-[11px] text-stone-400">별 아이콘으로 즐겨찾기 전환</span>
-                <button type="button" id="detailDeleteBtn" class="px-3 py-2 rounded-xl text-xs font-semibold text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition">삭제</button>
-                <button type="button" id="detailEditBtn" class="px-4 py-2 rounded-xl text-xs font-semibold bg-stone-900 dark:bg-stone-100 text-white dark:text-stone-900">수정</button>
+            <div class="mt-4 pt-3 border-t border-stone-200 dark:border-stone-800 space-y-2">
+                <button type="button" id="detailMoveBtn" class="w-full py-2 rounded-xl text-xs font-semibold bg-stone-100 dark:bg-stone-800 text-stone-700 dark:text-stone-200 hover:bg-amber-100 dark:hover:bg-amber-900/40 hover:text-amber-800 dark:hover:text-amber-200 transition flex items-center justify-center gap-1.5">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 8h16M4 16h16"/></svg>
+                    위치 이동 (터치로 위·아래 정렬)
+                </button>
+                <div class="flex items-center justify-end gap-2">
+                    <span id="detailFavHint" class="mr-auto text-[11px] text-stone-400">별 아이콘으로 즐겨찾기 전환</span>
+                    <button type="button" id="detailDeleteBtn" class="px-3 py-2 rounded-xl text-xs font-semibold text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition">삭제</button>
+                    <button type="button" id="detailEditBtn" class="px-4 py-2 rounded-xl text-xs font-semibold bg-stone-900 dark:bg-stone-100 text-white dark:text-stone-900">수정</button>
+                </div>
             </div>
         </div>
     </div>
@@ -260,15 +275,14 @@
                     <div>
                         <label for="entryCategoryInput" class="block text-xs font-semibold text-stone-600 dark:text-stone-300 mb-1">카테고리</label>
                         <select id="entryCategoryInput"
-                            class="w-full px-3 py-2.5 rounded-xl bg-stone-100 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-sm outline-none focus:border-amber-500">
-                            <option value="게임">게임</option>
-                            <option value="사이트">사이트</option>
-                            <option value="계정">계정</option>
-                            <option value="영화">영화</option>
-                            <option value="금융">금융</option>
-                            <option value="기타">기타</option>
-                        </select>
+                            class="w-full px-3 py-2.5 rounded-xl bg-stone-100 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-sm outline-none focus:border-amber-500"></select>
                     </div>
+                </div>
+
+                <div id="customCatWrap" class="hidden flex items-center gap-2">
+                    <input type="text" id="customCatInput" placeholder="새 카테고리 이름 (예: 회사, 학교, 취미)"
+                        class="flex-1 px-3.5 py-2 rounded-xl bg-stone-100 dark:bg-stone-800 border border-amber-400 text-sm outline-none">
+                    <button type="button" id="addCustomCatBtn" class="shrink-0 px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-semibold transition">추가·선택</button>
                 </div>
 
                 <div>
@@ -528,18 +542,23 @@
                 searchQuery: '',
                 currentDetailId: null,
                 detailShowPw: false,
+                reorderMode: false,
                 prefs: {
                     theme: 'light',
                     autoLockMin: 10,
                     showFavicons: true,
+                    customCategories: [],
                     driveClientId: '',
+                    driveFileId: '',
                     lastSyncAt: 0
                 },
                 drive: {
                     token: '',
                     tokenExp: 0,
                     fileId: '',
-                    gisLoaded: false
+                    gisLoaded: false,
+                    syncing: false,
+                    lastSyncMsg: ''
                 },
                 autoLockTimer: 0,
                 confirmCallback: null
@@ -593,7 +612,7 @@
             }
 
             function renderAvatarHtml(item, sizePx = 32) {
-                const color = CAT_COLORS[item.category] || '#78716c';
+                const color = getCategoryColor(item.category);
                 const initial = escapeHtml((item.name || '?').trim().charAt(0).toUpperCase());
                 const domain = state.prefs.showFavicons ? resolveDomainForItem(item) : '';
                 const sizeStyle = `width:${sizePx}px;height:${sizePx}px;`;
@@ -692,6 +711,7 @@
                 if (!state.unlocked || !state.masterPassword) return null;
                 const payload = {
                     entries: state.entries,
+                    customCategories: state.prefs.customCategories || [],
                     updatedAt: state.updatedAt || Date.now()
                 };
                 const env = await encryptPayload(state.masterPassword, payload, state.saltB64);
@@ -791,6 +811,51 @@
                 return `<svg class="${sizeCls}" fill="${filled ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M11.049 2.927c.3-.921 1.603-.921 1.902 0l1.519 4.674a1 1 0 00.95.69h4.915c.969 0 1.371 1.24.588 1.81l-3.976 2.888a1 1 0 00-.363 1.118l1.518 4.674c.3.922-.755 1.688-1.538 1.118l-3.976-2.888a1 1 0 00-1.176 0l-3.976 2.888c-.783.57-1.838-.197-1.538-1.118l1.518-4.674a1 1 0 00-.363-1.118l-3.976-2.888c-.784-.57-.38-1.81.588-1.81h4.914a1 1 0 00.951-.69l1.519-4.674z"/></svg>`;
             }
 
+            const DEFAULT_CATS = ['게임', '사이트', '계정', '영화', '금융', '기타'];
+
+            function getAllCategories() {
+                const set = new Set(DEFAULT_CATS);
+                (state.prefs.customCategories || []).forEach(c => {
+                    const t = String(c || '').trim();
+                    if (t && t !== '즐겨찾기' && t !== '__custom__') set.add(t);
+                });
+                state.entries.forEach(e => {
+                    const t = String(e && e.category || '').trim();
+                    if (t && t !== '즐겨찾기' && t !== '__custom__') set.add(t);
+                });
+                return Array.from(set);
+            }
+
+            function addCustomCategory(name) {
+                const clean = String(name || '').trim();
+                if (!clean || clean === '즐겨찾기' || clean === '__custom__') return '';
+                if (!Array.isArray(state.prefs.customCategories)) state.prefs.customCategories = [];
+                if (!DEFAULT_CATS.includes(clean) && !state.prefs.customCategories.includes(clean)) {
+                    state.prefs.customCategories.push(clean);
+                    savePrefs();
+                }
+                return clean;
+            }
+
+            function populateCategorySelect(selected) {
+                const sel = el('entryCategoryInput');
+                if (!sel) return;
+                const cats = getAllCategories();
+                const target = (selected && cats.includes(selected)) ? selected : cats[0];
+                sel.innerHTML = cats.map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('')
+                    + '<option value="__custom__">+ 직접 입력...</option>';
+                sel.value = target;
+            }
+
+            function getCategoryColor(cat) {
+                if (CAT_COLORS[cat]) return CAT_COLORS[cat];
+                const palette = ['#8b5cf6', '#ec4899', '#14b8a6', '#f97316', '#0ea5e9', '#84cc16'];
+                let h = 0;
+                const s = String(cat || '');
+                for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0;
+                return palette[h % palette.length];
+            }
+
             function formatTime(ts) {
                 if (!ts) return '';
                 const d = new Date(ts);
@@ -799,7 +864,9 @@
 
             function updateSyncStatusText() {
                 const s = el('syncStatusText');
-                if (state.prefs.lastSyncAt) {
+                if (state.drive.lastSyncMsg) {
+                    s.textContent = state.drive.lastSyncMsg;
+                } else if (state.prefs.lastSyncAt) {
                     s.textContent = `드라이브 동기화 ${formatTime(state.prefs.lastSyncAt)}`;
                 } else if (state.updatedAt) {
                     s.textContent = `로컬 암호화 저장 · ${formatTime(state.updatedAt)}`;
@@ -852,6 +919,7 @@
                 state.entries = [];
                 state.currentDetailId = null;
                 state.detailShowPw = false;
+                state.reorderMode = false;
                 el('detailModal').classList.add('hidden');
                 el('entryModal').classList.add('hidden');
                 el('settingsModal').classList.add('hidden');
@@ -899,15 +967,22 @@
                 }
                 empty.classList.add('hidden');
 
-                // Sort items alphabetically inside each category
-                const sortByName = (a, b) => String(a.name || '').localeCompare(String(b.name || ''), 'ko');
-                const groups = [];
-                const favs = filtered.filter(x => x.favorite).sort(sortByName);
-                if (favs.length) groups.push({ label: '즐겨찾기', list: favs });
+                el('moveModeBar').classList.toggle('hidden', !state.reorderMode);
 
-                CAT_ORDER.slice(1).forEach(cat => {
-                    const sub = filtered.filter(x => !x.favorite && (x.category || '기타') === cat).sort(sortByName);
-                    if (sub.length) groups.push({ label: cat, list: sub });
+                // Sort by explicit .order first, then name
+                const sortEntries = (a, b) => {
+                    const oa = typeof a.order === 'number' ? a.order : 1e9;
+                    const ob = typeof b.order === 'number' ? b.order : 1e9;
+                    if (oa !== ob) return oa - ob;
+                    return String(a.name || '').localeCompare(String(b.name || ''), 'ko');
+                };
+                const groups = [];
+                const favs = filtered.filter(x => x.favorite).sort(sortEntries);
+                if (favs.length) groups.push({ key: '__fav__', label: '즐겨찾기', list: favs });
+
+                getAllCategories().forEach(cat => {
+                    const sub = filtered.filter(x => !x.favorite && (x.category || '기타') === cat).sort(sortEntries);
+                    if (sub.length) groups.push({ key: cat, label: cat, list: sub });
                 });
 
                 root.innerHTML = groups.map((g, gi) => {
@@ -917,6 +992,18 @@
                         const starCls = item.favorite
                             ? 'text-amber-500 hover:text-amber-600'
                             : 'text-stone-300 dark:text-stone-600 hover:text-amber-500';
+                        if (state.reorderMode) {
+                            return `
+                                <div data-drag-row="${escapeHtml(item.id)}" data-group-key="${escapeHtml(g.key)}"
+                                    class="w-full px-4 py-2.5 flex items-center gap-3 bg-white dark:bg-stone-900 select-none ${rowDivider}">
+                                    ${renderAvatarHtml(item, 32)}
+                                    <span class="flex-1 min-w-0 text-[15px] font-medium truncate">${escapeHtml(item.name)}</span>
+                                    <div data-drag-handle="${escapeHtml(item.id)}" class="drag-handle p-2 -mr-1 rounded-xl text-stone-400 hover:text-amber-600 hover:bg-stone-100 dark:hover:bg-stone-800 shrink-0" aria-label="끌어서 순서 변경">
+                                        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 8h16M4 12h16M4 16h16"/></svg>
+                                    </div>
+                                </div>
+                            `;
+                        }
                         return `
                             <div class="w-full px-4 py-2 flex items-center gap-2 hover:bg-stone-50 dark:hover:bg-stone-800/50 transition ${rowDivider}">
                                 <button type="button" data-open-id="${escapeHtml(item.id)}" class="flex-1 min-w-0 py-1.5 flex items-center gap-3.5 text-left active:opacity-80">
@@ -933,12 +1020,12 @@
                         `;
                     }).join('');
                     return `
-                        <section class="${sectionDivider}">
+                        <section data-group-section="${escapeHtml(g.key)}" class="${sectionDivider}">
                             <div class="px-4 py-2 bg-stone-50/90 dark:bg-stone-800/40 border-b border-stone-200/80 dark:border-stone-800 flex items-center justify-between">
                                 <span class="text-[11px] font-bold tracking-wide text-stone-500 dark:text-stone-400">${escapeHtml(g.label)}</span>
                                 <span class="text-[11px] font-medium text-stone-400">${g.list.length}</span>
                             </div>
-                            <div>${rows}</div>
+                            <div data-group-list="${escapeHtml(g.key)}">${rows}</div>
                         </section>
                     `;
                 }).join('');
@@ -1008,11 +1095,13 @@
                 el('entryForm').reset();
                 el('pwGenPanel').classList.add('hidden');
                 el('toggleGenBtn').textContent = '자동 생성기 열기';
+                el('customCatWrap').classList.add('hidden');
+                el('customCatInput').value = '';
                 if (entry) {
                     el('entryModalTitle').textContent = '계정 수정';
                     el('entryIdInput').value = entry.id;
                     el('entryNameInput').value = entry.name || '';
-                    el('entryCategoryInput').value = entry.category || '기타';
+                    populateCategorySelect(entry.category || '기타');
                     el('entryUserInput').value = entry.username || '';
                     el('entryPwInput').value = entry.password || '';
                     el('entryUrlInput').value = entry.url || '';
@@ -1022,6 +1111,7 @@
                 } else {
                     el('entryModalTitle').textContent = '계정 추가';
                     el('entryIdInput').value = '';
+                    populateCategorySelect('게임');
                 }
                 el('entryModal').classList.remove('hidden');
                 setTimeout(() => el('entryNameInput').focus(), 40);
@@ -1195,59 +1285,132 @@
                 });
             }
 
+            function formatHms(ts) {
+                const d = new Date(ts || Date.now());
+                return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}:${String(d.getSeconds()).padStart(2, '0')}`;
+            }
+
+            function setSyncBusy(busy) {
+                state.drive.syncing = busy;
+                const btn = el('quickSyncBtn');
+                const svg = btn ? btn.querySelector('svg') : null;
+                if (btn) btn.disabled = busy;
+                if (svg) svg.classList.toggle('animate-spin', busy);
+                if (busy) {
+                    const s = el('syncStatusText');
+                    if (s) s.textContent = '드라이브 동기화 확인 중...';
+                }
+            }
+
+            function saveDriveFileId(id) {
+                state.drive.fileId = id || '';
+                state.prefs.driveFileId = id || '';
+                savePrefs();
+            }
+
             async function findDriveVaultFile(token) {
+                // 1) 기억해 둔 fileId가 살아 있으면 그대로 재사용 (중복 파일 생성 원천 차단)
+                const savedId = state.drive.fileId || state.prefs.driveFileId;
+                if (savedId) {
+                    try {
+                        const chk = await fetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(savedId)}?fields=id,name,trashed`, {
+                            headers: { Authorization: `Bearer ${token}` }
+                        });
+                        if (chk.ok) {
+                            const meta = await chk.json();
+                            if (meta && meta.id && !meta.trashed) {
+                                saveDriveFileId(meta.id);
+                                return meta;
+                            }
+                        }
+                    } catch (e) {}
+                }
+                // 2) 없거나 삭제됐으면 최신 수정 순으로 기존 파일 검색
                 const q = encodeURIComponent(`name='${DRIVE_FILE_NAME}' and trashed=false`);
-                const res = await fetch(`https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id,name,modifiedTime)&pageSize=5`, {
+                const res = await fetch(`https://www.googleapis.com/drive/v3/files?q=${q}&orderBy=modifiedTime%20desc&fields=files(id,name,modifiedTime)&pageSize=10`, {
                     headers: { Authorization: `Bearer ${token}` }
                 });
                 if (!res.ok) throw new Error('DRIVE_LIST_FAIL');
                 const data = await res.json();
                 const file = (data.files && data.files[0]) || null;
-                if (file) state.drive.fileId = file.id;
+                if (file) {
+                    saveDriveFileId(file.id);
+                } else {
+                    saveDriveFileId('');
+                }
                 return file;
             }
 
-            async function pushToDrive() {
+            async function pushToDrive(customLabel) {
+                if (state.drive.syncing && !customLabel) return;
+                const ownBusy = !state.drive.syncing;
+                if (ownBusy) setSyncBusy(true);
                 try {
                     const token = await ensureDriveToken();
                     const env = await persistVault(true);
                     if (!env) return;
                     const existing = await findDriveVaultFile(token);
-                    const boundary = 'keymemo_boundary_' + Date.now();
-                    const meta = existing ? { name: DRIVE_FILE_NAME } : { name: DRIVE_FILE_NAME, mimeType: 'application/json' };
-                    const body =
-                        `--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(meta)}\r\n` +
-                        `--${boundary}\r\nContent-Type: application/json\r\n\r\n${JSON.stringify(env)}\r\n` +
-                        `--${boundary}--`;
-                    const url = existing
-                        ? `https://www.googleapis.com/upload/drive/v3/files/${existing.id}?uploadType=multipart`
-                        : 'https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart';
-                    const res = await fetch(url, {
-                        method: existing ? 'PATCH' : 'POST',
-                        headers: {
-                            Authorization: `Bearer ${token}`,
-                            'Content-Type': `multipart/related; boundary=${boundary}`
-                        },
-                        body
-                    });
+                    let res;
+                    if (existing && existing.id) {
+                        // 기존 파일 내용만 덮어쓰기 (uploadType=media → 새 파일 절대 생성 안 함)
+                        res = await fetch(`https://www.googleapis.com/upload/drive/v3/files/${encodeURIComponent(existing.id)}?uploadType=media`, {
+                            method: 'PATCH',
+                            headers: {
+                                Authorization: `Bearer ${token}`,
+                                'Content-Type': 'application/json'
+                            },
+                            body: JSON.stringify(env)
+                        });
+                    } else {
+                        // 최초 1회만 새 파일 생성
+                        const boundary = 'keymemo_boundary_' + Date.now();
+                        const meta = { name: DRIVE_FILE_NAME, mimeType: 'application/json' };
+                        const body =
+                            `--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(meta)}\r\n` +
+                            `--${boundary}\r\nContent-Type: application/json\r\n\r\n${JSON.stringify(env)}\r\n` +
+                            `--${boundary}--`;
+                        res = await fetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart', {
+                            method: 'POST',
+                            headers: {
+                                Authorization: `Bearer ${token}`,
+                                'Content-Type': `multipart/related; boundary=${boundary}`
+                            },
+                            body
+                        });
+                    }
                     if (!res.ok) throw new Error('DRIVE_UPLOAD_FAIL');
                     const saved = await res.json();
-                    if (saved.id) state.drive.fileId = saved.id;
-                    state.prefs.lastSyncAt = Date.now();
+                    if (saved.id) saveDriveFileId(saved.id);
+                    const now = Date.now();
+                    state.prefs.lastSyncAt = now;
+                    const msg = (typeof customLabel === 'string' && customLabel)
+                        ? `${customLabel} (${state.entries.length}개 · ${formatHms(now)})`
+                        : (existing ? `드라이브 기존 파일 업데이트 완료 (${state.entries.length}개 · ${formatHms(now)})` : `드라이브에 첫 파일 생성 완료 (${state.entries.length}개 · ${formatHms(now)})`);
+                    state.drive.lastSyncMsg = msg;
                     savePrefs();
                     updateSyncStatusText();
-                    showToast('드라이브에 암호화 저장 완료');
+                    showToast(msg);
                 } catch (err) {
-                    showToast(err && err.message === 'NO_CLIENT_ID' ? 'Google OAuth Client ID를 먼저 입력해 줘' : '드라이브 연결에 실패했어 (백업 파일 저장도 가능해)');
+                    state.drive.lastSyncMsg = '드라이브 업로드 실패';
+                    updateSyncStatusText();
+                    showToast(err && err.message === 'NO_CLIENT_ID' ? 'Google OAuth Client ID를 먼저 입력해 줘' : '드라이브 업로드에 실패했어 (백업 파일 저장도 가능해)');
+                } finally {
+                    if (ownBusy) setSyncBusy(false);
                 }
             }
 
             async function pullFromDrive() {
+                if (state.drive.syncing) return;
+                setSyncBusy(true);
                 try {
                     const token = await ensureDriveToken();
                     const existing = await findDriveVaultFile(token);
-                    if (!existing) return showToast('드라이브에 저장된 키메모 파일이 없어');
-                    const res = await fetch(`https://www.googleapis.com/drive/v3/files/${existing.id}?alt=media`, {
+                    if (!existing) {
+                        state.drive.lastSyncMsg = '드라이브에 저장된 파일 없음';
+                        updateSyncStatusText();
+                        return showToast('드라이브에 저장된 키메모 파일이 없어');
+                    }
+                    const res = await fetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(existing.id)}?alt=media`, {
                         headers: { Authorization: `Bearer ${token}` }
                     });
                     if (!res.ok) throw new Error('DRIVE_DL_FAIL');
@@ -1255,52 +1418,81 @@
                     const dec = await decryptEnvelope(state.masterPassword, env);
                     if (!dec.payload || !Array.isArray(dec.payload.entries)) throw new Error('BAD_DATA');
                     state.entries = dec.payload.entries;
+                    if (Array.isArray(dec.payload.customCategories)) {
+                        dec.payload.customCategories.forEach(c => addCustomCategory(c));
+                    }
                     state.updatedAt = dec.payload.updatedAt || Date.now();
                     state.cryptoKey = dec.key;
                     state.saltB64 = dec.saltB64;
                     await persistVault(true);
-                    state.prefs.lastSyncAt = Date.now();
+                    const now = Date.now();
+                    state.prefs.lastSyncAt = now;
+                    const msg = `드라이브에서 받음 (${state.entries.length}개 · ${formatHms(now)})`;
+                    state.drive.lastSyncMsg = msg;
                     savePrefs();
                     updateSyncStatusText();
                     renderList();
-                    showToast(`드라이브에서 ${state.entries.length}개 불러왔어`);
+                    showToast(msg);
                 } catch (err) {
+                    state.drive.lastSyncMsg = '드라이브 불러오기 실패';
+                    updateSyncStatusText();
                     showToast(err && err.message === 'NO_CLIENT_ID' ? 'Google OAuth Client ID를 먼저 입력해 줘' : '드라이브에서 불러오기 실패 (마스터 비번/권한 확인)');
+                } finally {
+                    setSyncBusy(false);
                 }
             }
 
             async function smartSyncDrive() {
+                if (state.drive.syncing) return;
+                setSyncBusy(true);
                 try {
                     const token = await ensureDriveToken();
                     const existing = await findDriveVaultFile(token);
                     if (!existing) {
-                        await pushToDrive();
+                        await pushToDrive('드라이브에 첫 저장 완료');
                         return;
                     }
-                    const res = await fetch(`https://www.googleapis.com/drive/v3/files/${existing.id}?alt=media`, {
+                    const res = await fetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(existing.id)}?alt=media`, {
                         headers: { Authorization: `Bearer ${token}` }
                     });
                     if (!res.ok) throw new Error('DRIVE_DL_FAIL');
                     const remoteEnv = await res.json();
                     const remoteTime = Number(remoteEnv.updatedAt || 0);
                     const localTime = Number(state.updatedAt || 0);
+                    const now = Date.now();
                     if (remoteTime > localTime) {
                         const dec = await decryptEnvelope(state.masterPassword, remoteEnv);
                         state.entries = dec.payload.entries || [];
+                        if (Array.isArray(dec.payload.customCategories)) {
+                            dec.payload.customCategories.forEach(c => addCustomCategory(c));
+                        }
                         state.updatedAt = dec.payload.updatedAt || remoteTime;
                         state.cryptoKey = dec.key;
                         state.saltB64 = dec.saltB64;
                         await persistVault(true);
-                        state.prefs.lastSyncAt = Date.now();
+                        state.prefs.lastSyncAt = now;
+                        const msg = `드라이브 최신본 받음 (${state.entries.length}개 · ${formatHms(now)})`;
+                        state.drive.lastSyncMsg = msg;
                         savePrefs();
                         updateSyncStatusText();
                         renderList();
-                        showToast('최신 드라이브 데이터로 맞췄어');
+                        showToast(msg);
+                    } else if (localTime > remoteTime) {
+                        await pushToDrive('내 변경사항 반영 완료');
                     } else {
-                        await pushToDrive();
+                        state.prefs.lastSyncAt = now;
+                        const msg = `이미 최신 상태야 (${state.entries.length}개 · ${formatHms(now)})`;
+                        state.drive.lastSyncMsg = msg;
+                        savePrefs();
+                        updateSyncStatusText();
+                        showToast(msg);
                     }
                 } catch (err) {
+                    state.drive.lastSyncMsg = '동기화 실패';
+                    updateSyncStatusText();
                     showToast(err && err.message === 'NO_CLIENT_ID' ? '설정에서 Google OAuth Client ID를 입력해 줘' : '동기화 실패 (네트워크·마스터 비번 확인)');
+                } finally {
+                    setSyncBusy(false);
                 }
             }
 
@@ -1351,6 +1543,9 @@
                     state.cryptoKey = dec.key;
                     state.saltB64 = dec.saltB64;
                     state.entries = Array.isArray(dec.payload.entries) ? dec.payload.entries : [];
+                    if (Array.isArray(dec.payload.customCategories)) {
+                        dec.payload.customCategories.forEach(c => addCustomCategory(c));
+                    }
                     state.updatedAt = dec.payload.updatedAt || env.updatedAt || Date.now();
                     enterApp();
                 } catch (err) {
@@ -1456,6 +1651,187 @@
                 renderList();
                 showToast(item.favorite ? '즐겨찾기에 추가했어' : '즐겨찾기 해제했어');
             });
+            el('detailMoveBtn').addEventListener('click', () => {
+                closeDetailModal();
+                state.reorderMode = true;
+                renderList();
+                showToast('≡ 핸들을 잡고 위아래로 끌어 이동해 봐');
+            });
+            el('exitMoveModeBtn').addEventListener('click', () => {
+                state.reorderMode = false;
+                renderList();
+                showToast('순서 저장 완료');
+            });
+
+            el('entryCategoryInput').addEventListener('change', (e) => {
+                if (e.target.value === '__custom__') {
+                    el('customCatWrap').classList.remove('hidden');
+                    el('customCatInput').focus();
+                } else {
+                    el('customCatWrap').classList.add('hidden');
+                }
+            });
+            el('addCustomCatBtn').addEventListener('click', () => {
+                const raw = el('customCatInput').value.trim();
+                if (!raw) return showToast('카테고리 이름을 입력해 줘');
+                const added = addCustomCategory(raw);
+                if (added) {
+                    populateCategorySelect(added);
+                    el('customCatWrap').classList.add('hidden');
+                    el('customCatInput').value = '';
+                    showToast(`‘${added}’ 카테고리 추가됨`);
+                }
+            });
+
+            // Pointer drag-and-drop reordering (works with both mobile touch & PC mouse)
+            (function bindDragReorder() {
+                const root = el('listRoot');
+                let draggingRow = null;
+                let sourceList = null;
+                let sourceKey = '';
+                let currentList = null;
+                let startY = 0;
+
+                const clearSectionHighlight = () => {
+                    root.querySelectorAll('[data-group-section]').forEach(sec => {
+                        sec.classList.remove('ring-2', 'ring-inset', 'ring-amber-400/70');
+                    });
+                };
+
+                const findTargetGroupList = (clientY) => {
+                    const sections = [...root.querySelectorAll('section[data-group-section]')];
+                    if (!sections.length) return null;
+                    for (const sec of sections) {
+                        const rect = sec.getBoundingClientRect();
+                        if (clientY >= rect.top && clientY <= rect.bottom) {
+                            return sec.querySelector('[data-group-list]');
+                        }
+                    }
+                    // 범위 밖이면 가장 위 또는 가장 아래 섹션으로 스냅
+                    const firstRect = sections[0].getBoundingClientRect();
+                    if (clientY < firstRect.top) return sections[0].querySelector('[data-group-list]');
+                    return sections[sections.length - 1].querySelector('[data-group-list]');
+                };
+
+                root.addEventListener('pointerdown', (e) => {
+                    if (!state.reorderMode) return;
+                    const handle = e.target.closest('[data-drag-handle]');
+                    if (!handle) return;
+                    const row = handle.closest('[data-drag-row]');
+                    if (!row) return;
+                    sourceList = row.parentElement;
+                    if (!sourceList) return;
+                    sourceKey = sourceList.dataset.groupList || '';
+                    currentList = sourceList;
+                    e.preventDefault();
+                    draggingRow = row;
+                    startY = e.clientY;
+                    draggingRow.classList.add('is-dragging-row');
+                    try { handle.setPointerCapture(e.pointerId); } catch (err) {}
+
+                    const onMove = (ev) => {
+                        if (!draggingRow) return;
+                        ev.preventDefault();
+                        const dy = ev.clientY - startY;
+                        draggingRow.style.transform = `translateY(${dy}px)`;
+
+                        const targetList = findTargetGroupList(ev.clientY);
+                        if (!targetList) return;
+
+                        clearSectionHighlight();
+                        const targetSec = targetList.closest('section[data-group-section]');
+                        if (targetSec && targetList !== sourceList) {
+                            targetSec.classList.add('ring-2', 'ring-inset', 'ring-amber-400/70');
+                        }
+
+                        const siblings = [...targetList.querySelectorAll('[data-drag-row]')].filter(r => r !== draggingRow);
+                        let moved = false;
+                        if (targetList !== currentList) {
+                            // 다른 카테고리로 진입: 포인터 위치 기준 삽입
+                            const before = siblings.find(sib => {
+                                const rect = sib.getBoundingClientRect();
+                                return ev.clientY < rect.top + rect.height / 2;
+                            });
+                            if (before) targetList.insertBefore(draggingRow, before);
+                            else targetList.appendChild(draggingRow);
+                            currentList = targetList;
+                            moved = true;
+                        } else {
+                            // 같은 카테고리 안에서 위/아래 이동
+                            for (const sib of siblings) {
+                                const rect = sib.getBoundingClientRect();
+                                const mid = rect.top + rect.height / 2;
+                                if (ev.clientY < mid && sib.compareDocumentPosition(draggingRow) & Node.DOCUMENT_POSITION_FOLLOWING) {
+                                    targetList.insertBefore(draggingRow, sib);
+                                    moved = true;
+                                    break;
+                                } else if (ev.clientY > mid && sib.compareDocumentPosition(draggingRow) & Node.DOCUMENT_POSITION_PRECEDING) {
+                                    targetList.insertBefore(draggingRow, sib.nextSibling);
+                                    moved = true;
+                                    break;
+                                }
+                            }
+                        }
+                        if (moved) {
+                            startY = ev.clientY;
+                            draggingRow.style.transform = '';
+                        }
+                    };
+
+                    const onUp = async () => {
+                        window.removeEventListener('pointermove', onMove);
+                        window.removeEventListener('pointerup', onUp);
+                        window.removeEventListener('pointercancel', onUp);
+                        clearSectionHighlight();
+                        if (!draggingRow || !currentList) return;
+                        draggingRow.style.transform = '';
+                        draggingRow.classList.remove('is-dragging-row');
+
+                        const draggedId = draggingRow.dataset.dragRow;
+                        const destKey = currentList.dataset.groupList || sourceKey;
+                        const draggedItem = state.entries.find(x => x.id === draggedId);
+                        let changeToast = '';
+
+                        if (draggedItem && destKey !== sourceKey) {
+                            if (destKey === '__fav__') {
+                                draggedItem.favorite = true;
+                                changeToast = `‘${draggedItem.name}’ 즐겨찾기로 이동됐어`;
+                            } else {
+                                draggedItem.favorite = false;
+                                draggedItem.category = destKey;
+                                changeToast = `‘${draggedItem.name}’ → ‘${destKey}’ 카테고리로 이동됐어`;
+                            }
+                        }
+
+                        // 도착 그룹 순서 재정렬
+                        [...currentList.querySelectorAll('[data-drag-row]')].forEach((r, idx) => {
+                            const item = state.entries.find(x => x.id === r.dataset.dragRow);
+                            if (item) item.order = idx;
+                        });
+                        // 출발 그룹이 다르면 출발 그룹 순서도 정리
+                        if (sourceList && sourceList !== currentList) {
+                            [...sourceList.querySelectorAll('[data-drag-row]')].forEach((r, idx) => {
+                                const item = state.entries.find(x => x.id === r.dataset.dragRow);
+                                if (item) item.order = idx;
+                            });
+                        }
+
+                        draggingRow = null;
+                        sourceList = null;
+                        currentList = null;
+                        sourceKey = '';
+                        state.updatedAt = Date.now();
+                        await persistVault();
+                        renderList();
+                        if (changeToast) showToast(changeToast);
+                    };
+
+                    window.addEventListener('pointermove', onMove, { passive: false });
+                    window.addEventListener('pointerup', onUp);
+                    window.addEventListener('pointercancel', onUp);
+                });
+            })();
+
             el('detailEditBtn').addEventListener('click', () => {
                 const item = state.entries.find(x => x.id === state.currentDetailId);
                 closeDetailModal();
@@ -1511,11 +1887,17 @@
                 const now = Date.now();
                 const existingId = el('entryIdInput').value;
 
+                let chosenCat = el('entryCategoryInput').value;
+                if (chosenCat === '__custom__') {
+                    const added = addCustomCategory(el('customCatInput').value);
+                    if (!added) return showToast('새 카테고리 이름을 입력해 줘');
+                    chosenCat = added;
+                }
                 if (existingId) {
                     const target = state.entries.find(x => x.id === existingId);
                     if (target) {
                         target.name = name;
-                        target.category = el('entryCategoryInput').value;
+                        target.category = chosenCat;
                         target.username = el('entryUserInput').value.trim();
                         target.password = el('entryPwInput').value;
                         target.url = el('entryUrlInput').value.trim();
@@ -1529,7 +1911,7 @@
                     state.entries.push({
                         id,
                         name,
-                        category: el('entryCategoryInput').value,
+                        category: chosenCat,
                         username: el('entryUserInput').value.trim(),
                         password: el('entryPwInput').value,
                         url: el('entryUrlInput').value.trim(),
@@ -1582,7 +1964,7 @@
                     showToast(err && err.message === 'NO_CLIENT_ID' ? 'OAuth Client ID를 입력해 줘' : '드라이브 연결 실패');
                 }
             });
-            el('drivePushBtn').addEventListener('click', pushToDrive);
+            el('drivePushBtn').addEventListener('click', () => pushToDrive());
             el('drivePullBtn').addEventListener('click', pullFromDrive);
             el('quickSyncBtn').addEventListener('click', smartSyncDrive);
 
