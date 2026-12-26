@@ -378,6 +378,19 @@
                     <p id="driveDetailStatus" class="text-[11px] text-stone-400"></p>
                 </section>
 
+                <!-- Auto Incremental Backup & Trash -->
+                <section class="pt-4 border-t border-stone-200 dark:border-stone-800 space-y-2.5">
+                    <div class="flex items-center justify-between">
+                        <h3 class="text-xs font-bold uppercase tracking-wide text-stone-500 dark:text-stone-400">휴지통 (30일 보관)</h3>
+                        <div class="flex items-center gap-2">
+                            <span id="trashCountBadge" class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-stone-200 dark:bg-stone-800 text-stone-600 dark:text-stone-300">0</span>
+                            <button type="button" id="emptyTrashBtn" class="hidden text-[11px] font-semibold text-rose-600 hover:underline">비우기</button>
+                        </div>
+                    </div>
+                    <div id="trashList" class="space-y-1.5 max-h-48 overflow-y-auto"></div>
+                    <p id="trashEmptyText" class="text-[11px] text-stone-400">휴지통이 비어 있어. 삭제한 항목은 30일간 여기 보관돼.</p>
+                </section>
+
                 <!-- Encrypted Backup Export / Import -->
                 <section class="pt-4 border-t border-stone-200 dark:border-stone-800 space-y-2.5">
                     <h3 class="text-xs font-bold uppercase tracking-wide text-stone-500 dark:text-stone-400">암호화 백업 파일</h3>
@@ -397,6 +410,13 @@
                 <!-- Display & Security -->
                 <section class="pt-4 border-t border-stone-200 dark:border-stone-800 space-y-3">
                     <h3 class="text-xs font-bold uppercase tracking-wide text-stone-500 dark:text-stone-400">표시 · 보안 설정</h3>
+                    <label class="flex items-center justify-between gap-3 cursor-pointer">
+                        <div>
+                            <div class="text-xs font-medium text-stone-700 dark:text-stone-200">변경 시 자동 증분 백업</div>
+                            <div class="text-[11px] text-stone-400">추가·수정·삭제 후 1.5초 뒤 드라이브에 변경분 병합 저장 (연결 시)</div>
+                        </div>
+                        <input type="checkbox" id="autoBackupToggle" class="w-4 h-4 accent-amber-500 rounded shrink-0">
+                    </label>
                     <label class="flex items-center justify-between gap-3 cursor-pointer">
                         <div>
                             <div class="text-xs font-medium text-stone-700 dark:text-stone-200">사이트 아이콘 자동 표시</div>
@@ -459,6 +479,7 @@
                 '기타': '#f59e0b'
             };
             const KDF_ITER = 200000;
+            const TRASH_RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
 
             // Korean/English keyword -> bare domain map for automatic favicon lookup
             const NAME_DOMAIN_MAP = [
@@ -538,6 +559,7 @@
                 cryptoKey: null,
                 saltB64: '',
                 entries: [],
+                tombstones: {},
                 updatedAt: 0,
                 searchQuery: '',
                 currentDetailId: null,
@@ -547,6 +569,8 @@
                     theme: 'light',
                     autoLockMin: 10,
                     showFavicons: true,
+                    autoBackup: true,
+                    pendingDelta: [],
                     customCategories: [],
                     driveClientId: '',
                     driveFileId: '',
@@ -561,6 +585,7 @@
                     lastSyncMsg: ''
                 },
                 autoLockTimer: 0,
+                autoBackupTimer: 0,
                 confirmCallback: null
             };
 
@@ -711,6 +736,7 @@
                 if (!state.unlocked || !state.masterPassword) return null;
                 const payload = {
                     entries: state.entries,
+                    tombstones: state.tombstones || {},
                     customCategories: state.prefs.customCategories || [],
                     updatedAt: state.updatedAt || Date.now()
                 };
@@ -730,6 +756,7 @@
                 applyTheme(state.prefs.theme);
                 el('autoLockSelect').value = String(state.prefs.autoLockMin);
                 el('faviconToggle').checked = state.prefs.showFavicons !== false;
+                el('autoBackupToggle').checked = state.prefs.autoBackup !== false;
                 el('driveClientIdInput').value = state.prefs.driveClientId || '';
             }
 
@@ -820,6 +847,7 @@
                     if (t && t !== '즐겨찾기' && t !== '__custom__') set.add(t);
                 });
                 state.entries.forEach(e => {
+                    if (e && e.deletedAt) return;
                     const t = String(e && e.category || '').trim();
                     if (t && t !== '즐겨찾기' && t !== '__custom__') set.add(t);
                 });
@@ -856,6 +884,102 @@
                 return palette[h % palette.length];
             }
 
+            function purgeExpiredTrash() {
+                const now = Date.now();
+                let changed = false;
+                if (!state.tombstones) state.tombstones = {};
+                state.entries = state.entries.filter(item => {
+                    if (item && item.deletedAt && (now - item.deletedAt) >= TRASH_RETENTION_MS) {
+                        state.tombstones[item.id] = now;
+                        changed = true;
+                        return false;
+                    }
+                    return true;
+                });
+                // 90일 지난 tombstone 정리
+                Object.keys(state.tombstones).forEach(id => {
+                    if (now - state.tombstones[id] > TRASH_RETENTION_MS * 3) {
+                        delete state.tombstones[id];
+                    }
+                });
+                return changed;
+            }
+
+            function mergeVaultData(localEntries, localTombs, remoteEntries, remoteTombs) {
+                const tombs = { ...(localTombs || {}) };
+                Object.entries(remoteTombs || {}).forEach(([id, ts]) => {
+                    const nTs = Number(ts || 0);
+                    if (!tombs[id] || nTs > tombs[id]) tombs[id] = nTs;
+                });
+                const byId = new Map();
+                const consider = (item) => {
+                    if (!item || !item.id) return;
+                    const purgedAt = tombs[item.id] || 0;
+                    const itemTs = Number(item.updatedAt || item.deletedAt || item.createdAt || 0);
+                    if (purgedAt && purgedAt >= itemTs) return;
+                    const prev = byId.get(item.id);
+                    const prevTs = prev ? Number(prev.updatedAt || prev.deletedAt || prev.createdAt || 0) : -1;
+                    if (!prev || itemTs >= prevTs) byId.set(item.id, item);
+                };
+                (localEntries || []).forEach(consider);
+                (remoteEntries || []).forEach(consider);
+                return { entries: Array.from(byId.values()), tombstones: tombs };
+            }
+
+            function markDeltaDirty(ids) {
+                if (!Array.isArray(state.prefs.pendingDelta)) state.prefs.pendingDelta = [];
+                const set = new Set(state.prefs.pendingDelta);
+                (Array.isArray(ids) ? ids : [ids]).filter(Boolean).forEach(id => set.add(id));
+                state.prefs.pendingDelta = Array.from(set);
+                savePrefs();
+                scheduleAutoBackup();
+            }
+
+            function scheduleAutoBackup() {
+                clearTimeout(state.autoBackupTimer);
+                if (!state.unlocked || state.prefs.autoBackup === false) return;
+                if (!state.drive.token || state.drive.tokenExp <= Date.now() + 60000) {
+                    updateSyncStatusText();
+                    return;
+                }
+                const s = el('syncStatusText');
+                if (s) s.textContent = `변경분 자동 백업 대기 (${(state.prefs.pendingDelta || []).length}건)...`;
+                state.autoBackupTimer = setTimeout(() => {
+                    state.autoBackupTimer = 0;
+                    smartSyncDrive(true);
+                }, 1500);
+            }
+
+            function renderTrashSection() {
+                const listEl = el('trashList');
+                const emptyEl = el('trashEmptyText');
+                const badge = el('trashCountBadge');
+                const clearBtn = el('emptyTrashBtn');
+                if (!listEl || !badge) return;
+                const trashed = state.entries
+                    .filter(x => Boolean(x.deletedAt))
+                    .sort((a, b) => (b.deletedAt || 0) - (a.deletedAt || 0));
+                badge.textContent = String(trashed.length);
+                clearBtn.classList.toggle('hidden', trashed.length === 0);
+                emptyEl.classList.toggle('hidden', trashed.length > 0);
+                listEl.innerHTML = trashed.map(item => {
+                    const daysLeft = Math.max(0, Math.ceil((TRASH_RETENTION_MS - (Date.now() - item.deletedAt)) / (24 * 60 * 60 * 1000)));
+                    const id = escapeHtml(item.id);
+                    return `
+                        <div class="px-3 py-2 rounded-xl bg-stone-50 dark:bg-stone-800/70 flex items-center justify-between gap-2 text-xs">
+                            <div class="min-w-0 flex-1">
+                                <div class="font-semibold truncate">${escapeHtml(item.name)}</div>
+                                <div class="text-[10px] text-stone-400">${escapeHtml(item.category || '기타')} · D-${daysLeft} 후 영구삭제</div>
+                            </div>
+                            <div class="flex items-center gap-1 shrink-0">
+                                <button type="button" data-trash-restore="${id}" class="px-2 py-1 rounded-lg bg-amber-500/15 text-amber-700 dark:text-amber-300 font-semibold hover:bg-amber-500 hover:text-white transition">복구</button>
+                                <button type="button" data-trash-purge="${id}" class="px-2 py-1 rounded-lg text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 font-semibold transition">영구삭제</button>
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+            }
+
             function formatTime(ts) {
                 if (!ts) return '';
                 const d = new Date(ts);
@@ -864,7 +988,10 @@
 
             function updateSyncStatusText() {
                 const s = el('syncStatusText');
-                if (state.drive.lastSyncMsg) {
+                const pend = (state.prefs.pendingDelta || []).length;
+                if (pend > 0 && (!state.drive.token || state.drive.tokenExp <= Date.now())) {
+                    s.textContent = `변경 ${pend}건 대기 · 동기화 버튼으로 반영`;
+                } else if (state.drive.lastSyncMsg) {
                     s.textContent = state.drive.lastSyncMsg;
                 } else if (state.prefs.lastSyncAt) {
                     s.textContent = `드라이브 동기화 ${formatTime(state.prefs.lastSyncAt)}`;
@@ -913,6 +1040,8 @@
 
             function lockVault() {
                 clearTimeout(state.autoLockTimer);
+                clearTimeout(state.autoBackupTimer);
+                state.autoBackupTimer = 0;
                 state.unlocked = false;
                 state.masterPassword = '';
                 state.cryptoKey = null;
@@ -940,10 +1069,11 @@
                 const empty = el('emptyState');
                 const q = state.searchQuery.trim().toLowerCase();
 
-                el('searchInput').placeholder = `비밀번호 ${state.entries.length}개 검색`;
+                const activeEntries = state.entries.filter(item => !item.deletedAt);
+                el('searchInput').placeholder = `비밀번호 ${activeEntries.length}개 검색`;
 
                 const filtered = q
-                    ? state.entries.filter(item => {
+                    ? activeEntries.filter(item => {
                         const hay = [
                             item.name,
                             item.username,
@@ -954,7 +1084,7 @@
                         ].join(' ').toLowerCase();
                         return hay.includes(q);
                     })
-                    : state.entries;
+                    : activeEntries;
 
                 if (!filtered.length) {
                     root.innerHTML = '';
@@ -1383,6 +1513,7 @@
                     if (saved.id) saveDriveFileId(saved.id);
                     const now = Date.now();
                     state.prefs.lastSyncAt = now;
+                    state.prefs.pendingDelta = [];
                     const msg = (typeof customLabel === 'string' && customLabel)
                         ? `${customLabel} (${state.entries.length}개 · ${formatHms(now)})`
                         : (existing ? `드라이브 기존 파일 업데이트 완료 (${state.entries.length}개 · ${formatHms(now)})` : `드라이브에 첫 파일 생성 완료 (${state.entries.length}개 · ${formatHms(now)})`);
@@ -1442,14 +1573,17 @@
                 }
             }
 
-            async function smartSyncDrive() {
+            async function smartSyncDrive(isAuto) {
+                const autoMode = isAuto === true;
                 if (state.drive.syncing) return;
                 setSyncBusy(true);
                 try {
                     const token = await ensureDriveToken();
                     const existing = await findDriveVaultFile(token);
                     if (!existing) {
-                        await pushToDrive('드라이브에 첫 저장 완료');
+                        state.prefs.pendingDelta = [];
+                        savePrefs();
+                        await pushToDrive(autoMode ? '자동 백업 완료' : '드라이브에 첫 저장 완료');
                         return;
                     }
                     const res = await fetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(existing.id)}?alt=media`, {
@@ -1457,40 +1591,64 @@
                     });
                     if (!res.ok) throw new Error('DRIVE_DL_FAIL');
                     const remoteEnv = await res.json();
-                    const remoteTime = Number(remoteEnv.updatedAt || 0);
+                    const dec = await decryptEnvelope(state.masterPassword, remoteEnv);
+                    const remotePayload = dec.payload || {};
+                    const remoteTime = Number(remotePayload.updatedAt || remoteEnv.updatedAt || 0);
                     const localTime = Number(state.updatedAt || 0);
+                    const deltaCount = (state.prefs.pendingDelta || []).length;
+
+                    const merged = mergeVaultData(
+                        state.entries,
+                        state.tombstones,
+                        remotePayload.entries || [],
+                        remotePayload.tombstones || {}
+                    );
+                    if (Array.isArray(remotePayload.customCategories)) {
+                        remotePayload.customCategories.forEach(c => addCustomCategory(c));
+                    }
+                    const prevActiveCount = state.entries.filter(x => !x.deletedAt).length;
+                    const localChanged = deltaCount > 0 || localTime > remoteTime;
+                    const remoteChanged = remoteTime > localTime || merged.entries.filter(x => !x.deletedAt).length !== prevActiveCount;
+
+                    state.entries = merged.entries;
+                    state.tombstones = merged.tombstones;
+                    purgeExpiredTrash();
+                    state.updatedAt = Math.max(localTime, remoteTime, Date.now());
+                    await persistVault(true);
+                    renderList();
+                    renderTrashSection();
+
                     const now = Date.now();
-                    if (remoteTime > localTime) {
-                        const dec = await decryptEnvelope(state.masterPassword, remoteEnv);
-                        state.entries = dec.payload.entries || [];
-                        if (Array.isArray(dec.payload.customCategories)) {
-                            dec.payload.customCategories.forEach(c => addCustomCategory(c));
-                        }
-                        state.updatedAt = dec.payload.updatedAt || remoteTime;
-                        state.cryptoKey = dec.key;
-                        state.saltB64 = dec.saltB64;
-                        await persistVault(true);
+                    const activeCount = state.entries.filter(x => !x.deletedAt).length;
+                    if (localChanged) {
+                        const label = autoMode
+                            ? `자동 증분 백업 (${deltaCount || 1}건)`
+                            : (deltaCount > 0 ? `증분 병합 완료 (${deltaCount}건 반영)` : '내 변경사항 반영 완료');
+                        state.prefs.pendingDelta = [];
+                        savePrefs();
+                        await pushToDrive(label);
+                    } else if (remoteChanged) {
                         state.prefs.lastSyncAt = now;
-                        const msg = `드라이브 최신본 받음 (${state.entries.length}개 · ${formatHms(now)})`;
+                        state.prefs.pendingDelta = [];
+                        const msg = `드라이브 최신본 병합됨 (${activeCount}개 · ${formatHms(now)})`;
                         state.drive.lastSyncMsg = msg;
                         savePrefs();
                         updateSyncStatusText();
-                        renderList();
-                        showToast(msg);
-                    } else if (localTime > remoteTime) {
-                        await pushToDrive('내 변경사항 반영 완료');
+                        if (!autoMode) showToast(msg);
                     } else {
                         state.prefs.lastSyncAt = now;
-                        const msg = `이미 최신 상태야 (${state.entries.length}개 · ${formatHms(now)})`;
+                        const msg = `이미 최신 상태야 (${activeCount}개 · ${formatHms(now)})`;
                         state.drive.lastSyncMsg = msg;
                         savePrefs();
                         updateSyncStatusText();
-                        showToast(msg);
+                        if (!autoMode) showToast(msg);
                     }
                 } catch (err) {
-                    state.drive.lastSyncMsg = '동기화 실패';
+                    state.drive.lastSyncMsg = autoMode ? '자동 백업 대기 (재시도 필요)' : '동기화 실패';
                     updateSyncStatusText();
-                    showToast(err && err.message === 'NO_CLIENT_ID' ? '설정에서 Google OAuth Client ID를 입력해 줘' : '동기화 실패 (네트워크·마스터 비번 확인)');
+                    if (!autoMode) {
+                        showToast(err && err.message === 'NO_CLIENT_ID' ? '설정에서 Google OAuth Client ID를 입력해 줘' : '동기화 실패 (네트워크·마스터 비번 확인)');
+                    }
                 } finally {
                     setSyncBusy(false);
                 }
@@ -1543,10 +1701,12 @@
                     state.cryptoKey = dec.key;
                     state.saltB64 = dec.saltB64;
                     state.entries = Array.isArray(dec.payload.entries) ? dec.payload.entries : [];
+                    state.tombstones = (dec.payload.tombstones && typeof dec.payload.tombstones === 'object') ? dec.payload.tombstones : {};
                     if (Array.isArray(dec.payload.customCategories)) {
                         dec.payload.customCategories.forEach(c => addCustomCategory(c));
                     }
                     state.updatedAt = dec.payload.updatedAt || env.updatedAt || Date.now();
+                    if (purgeExpiredTrash()) await persistVault(true);
                     enterApp();
                 } catch (err) {
                     errEl.textContent = '마스터 비밀번호가 틀렸어.';
@@ -1599,6 +1759,7 @@
                     item.updatedAt = Date.now();
                     state.updatedAt = item.updatedAt;
                     await persistVault();
+                    markDeltaDirty(item.id);
                     renderList();
                     showToast(item.favorite ? '즐겨찾기에 추가했어' : '즐겨찾기 해제했어');
                     return;
@@ -1643,6 +1804,7 @@
                 item.updatedAt = Date.now();
                 state.updatedAt = item.updatedAt;
                 await persistVault();
+                markDeltaDirty(item.id);
                 const starBtn = el('detailFavStarBtn');
                 starBtn.innerHTML = getStarIconHtml(Boolean(item.favorite), 'w-5 h-5');
                 starBtn.className = 'p-1.5 rounded-full transition ' + (item.favorite ? 'text-amber-500 hover:bg-amber-50 dark:hover:bg-amber-950/40' : 'text-stone-300 dark:text-stone-600 hover:text-amber-500 hover:bg-stone-100 dark:hover:bg-stone-800');
@@ -1822,6 +1984,7 @@
                         sourceKey = '';
                         state.updatedAt = Date.now();
                         await persistVault();
+                        markDeltaDirty(draggedId);
                         renderList();
                         if (changeToast) showToast(changeToast);
                     };
@@ -1841,16 +2004,19 @@
                 const item = state.entries.find(x => x.id === state.currentDetailId);
                 if (!item) return;
                 openConfirm(
-                    '계정 삭제',
-                    `‘${item.name}’ 항목을 정말 삭제할까?`,
-                    '삭제',
+                    '휴지통으로 이동',
+                    `‘${item.name}’ 항목을 휴지통으로 옮길까? 30일 안에 언제든 복구할 수 있어.`,
+                    '휴지통으로',
                     async () => {
-                        state.entries = state.entries.filter(x => x.id !== item.id);
-                        state.updatedAt = Date.now();
+                        const now = Date.now();
+                        item.deletedAt = now;
+                        item.updatedAt = now;
+                        state.updatedAt = now;
                         await persistVault();
+                        markDeltaDirty(item.id);
                         closeDetailModal();
                         renderList();
-                        showToast('삭제했어');
+                        showToast('휴지통으로 옮겼어 (30일 보관)');
                     }
                 );
             });
@@ -1924,15 +2090,84 @@
                 }
                 state.updatedAt = now;
                 await persistVault();
+                markDeltaDirty(existingId || state.entries[state.entries.length - 1].id);
                 closeEntryModal();
                 renderList();
-                showToast(existingId ? '수정했어' : '저장했어');
+                showToast(existingId ? '수정했어 (자동 백업 예약)' : '저장했어 (자동 백업 예약)');
             });
 
             // Settings modal events
             el('openSettingsBtn').addEventListener('click', () => {
+                purgeExpiredTrash();
+                renderTrashSection();
                 updateSyncStatusText();
                 el('settingsModal').classList.remove('hidden');
+            });
+            el('autoBackupToggle').addEventListener('change', (e) => {
+                state.prefs.autoBackup = Boolean(e.target.checked);
+                savePrefs();
+                showToast(state.prefs.autoBackup ? '자동 증분 백업 켜짐' : '자동 증분 백업 꺼짐');
+            });
+            el('trashList').addEventListener('click', async (e) => {
+                const resBtn = e.target.closest('button[data-trash-restore]');
+                if (resBtn) {
+                    const item = state.entries.find(x => x.id === resBtn.dataset.trashRestore);
+                    if (!item) return;
+                    delete item.deletedAt;
+                    item.updatedAt = Date.now();
+                    state.updatedAt = item.updatedAt;
+                    await persistVault();
+                    markDeltaDirty(item.id);
+                    renderTrashSection();
+                    renderList();
+                    showToast(`‘${item.name}’ 복구했어`);
+                    return;
+                }
+                const purgeBtn = e.target.closest('button[data-trash-purge]');
+                if (purgeBtn) {
+                    const id = purgeBtn.dataset.trashPurge;
+                    const item = state.entries.find(x => x.id === id);
+                    if (!item) return;
+                    openConfirm(
+                        '영구 삭제',
+                        `‘${item.name}’을 완전히 지울까? 복구할 수 없어.`,
+                        '영구 삭제',
+                        async () => {
+                            const now = Date.now();
+                            state.entries = state.entries.filter(x => x.id !== id);
+                            if (!state.tombstones) state.tombstones = {};
+                            state.tombstones[id] = now;
+                            state.updatedAt = now;
+                            await persistVault();
+                            markDeltaDirty(id);
+                            renderTrashSection();
+                            renderList();
+                            showToast('영구 삭제했어');
+                        }
+                    );
+                }
+            });
+            el('emptyTrashBtn').addEventListener('click', () => {
+                const trashed = state.entries.filter(x => Boolean(x.deletedAt));
+                if (!trashed.length) return;
+                openConfirm(
+                    '휴지통 비우기',
+                    `휴지통 항목 ${trashed.length}개를 모두 영구 삭제할까? 복구할 수 없어.`,
+                    '모두 삭제',
+                    async () => {
+                        const now = Date.now();
+                        const ids = trashed.map(x => x.id);
+                        if (!state.tombstones) state.tombstones = {};
+                        ids.forEach(id => { state.tombstones[id] = now; });
+                        state.entries = state.entries.filter(x => !x.deletedAt);
+                        state.updatedAt = now;
+                        await persistVault();
+                        markDeltaDirty(ids);
+                        renderTrashSection();
+                        renderList();
+                        showToast('휴지통을 비웠어');
+                    }
+                );
             });
             el('closeSettingsBtn').addEventListener('click', () => el('settingsModal').classList.add('hidden'));
             el('settingsModal').addEventListener('click', (e) => {
@@ -1966,7 +2201,7 @@
             });
             el('drivePushBtn').addEventListener('click', () => pushToDrive());
             el('drivePullBtn').addEventListener('click', pullFromDrive);
-            el('quickSyncBtn').addEventListener('click', smartSyncDrive);
+            el('quickSyncBtn').addEventListener('click', () => smartSyncDrive(false));
 
             el('changePwForm').addEventListener('submit', async (e) => {
                 e.preventDefault();
