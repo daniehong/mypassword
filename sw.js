@@ -1,4 +1,4 @@
-const CACHE_NAME = 'keymemo-pwa-v1';
+const CACHE_NAME = 'keymemo-pwa-v1.2.1';
 const CORE_ASSETS = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', event => {
@@ -14,6 +14,7 @@ self.addEventListener('fetch', event => {
   if (request.method !== 'GET') return;
   const url = new URL(request.url);
 
+  // 앱 화면은 네트워크 우선, 오프라인이면 저장된 화면 제공
   if (request.mode === 'navigate') {
     event.respondWith(fetch(request).then(response => {
       const copy = response.clone();
@@ -23,6 +24,7 @@ self.addEventListener('fetch', event => {
     return;
   }
 
+  // 앱 자체 파일은 캐시 우선
   if (url.origin === self.location.origin) {
     event.respondWith(caches.match(request).then(cached => cached || fetch(request).then(response => {
       if (response.ok) {
@@ -34,6 +36,7 @@ self.addEventListener('fetch', event => {
     return;
   }
 
+  // Tailwind CDN 등 외부 정적 리소스는 최초 온라인 사용 시 캐시에 보관
   if (url.hostname === 'cdn.tailwindcss.com') {
     event.respondWith(caches.match(request).then(cached => cached || fetch(request).then(response => {
       if (response.ok) {
