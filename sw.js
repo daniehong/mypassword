@@ -1,5 +1,5 @@
-const CACHE_NAME = 'keymemo-pwa-v1.2.4';
-const CORE_ASSETS = ['./', './index.html', './manifest.json?v=1.2.4', './icon-192.png?v=1.2.4', './icon-512.png?v=1.2.4'];
+const CACHE_NAME = 'mypassword-pwa-v1.2.5';
+const CORE_ASSETS = ['./', './index.html', './manifest.json?v=1.2.5', './icon-192.png?v=1.2.4', './icon-512.png?v=1.2.4'];
 
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(CACHE_NAME).then(cache => cache.addAll(CORE_ASSETS)).then(() => self.skipWaiting()));
