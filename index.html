@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Mypassword</title>
+    <title>키메모 — 암호화 비밀번호 메모장</title>
     <script src="https://cdn.tailwindcss.com/3.4.17"></script>
     <script>
         tailwind.config = {
@@ -55,10 +55,10 @@
     <meta name="theme-color" content="#FAF9F6">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="default">
-    <meta name="apple-mobile-web-app-title" content="Mypassword">
+    <meta name="apple-mobile-web-app-title" content="키메모">
     <link rel="manifest" href="./manifest.json?v=1.2.5">
-    <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png?v=1.2.4">
-    <link rel="apple-touch-icon" href="./icon-192.png?v=1.2.4">
+    <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png?v=1.2.5">
+    <link rel="apple-touch-icon" href="./icon-192.png?v=1.2.5">
 </head>
 <body class="bg-[#ECEBE6] text-stone-900 dark:bg-stone-950 dark:text-stone-100 min-h-screen font-sans antialiased">
 
@@ -94,7 +94,7 @@
                 <div>
                     <label for="masterPwInput" class="block text-xs font-semibold text-stone-600 dark:text-stone-300 mb-1.5" id="masterPwLabel">마스터 비밀번호</label>
                     <div class="relative">
-                        <input type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore="true" data-form-type="other" id="masterPwInput" required
+                        <input type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore="true" data-form-type="other" data-bwignore="true" name="km_pin_a7" id="masterPwInput" required
                             placeholder="비밀번호 입력"
                             class="pin-masked w-full pr-11 px-4 py-3 rounded-2xl bg-white dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-sm outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500">
                         <button type="button" id="toggleMasterPwBtn" class="absolute right-2.5 top-1/2 -translate-y-1/2 p-1.5 text-stone-400 hover:text-stone-700 dark:hover:text-stone-200" aria-label="비밀번호 표시">
@@ -105,7 +105,7 @@
 
                 <div id="confirmPwWrap" class="hidden">
                     <label for="masterPwConfirm" class="block text-xs font-semibold text-stone-600 dark:text-stone-300 mb-1.5">마스터 비밀번호 확인</label>
-                    <input type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore="true" data-form-type="other" id="masterPwConfirm"
+                    <input type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore="true" data-form-type="other" data-bwignore="true" name="km_pin_b8" id="masterPwConfirm"
                         placeholder="한 번 더 입력"
                         class="pin-masked w-full px-4 py-3 rounded-2xl bg-white dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-sm outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500">
                 </div>
@@ -180,10 +180,10 @@
                             </button>
                         </div>
 
-                        <!-- Move Mode Bar -->
-                        <div id="moveModeBar" class="hidden px-4 py-2.5 bg-amber-50 dark:bg-amber-950/50 border-b border-amber-200 dark:border-amber-800/60 flex items-center justify-between gap-2">
-                            <span class="text-xs font-semibold text-amber-800 dark:text-amber-200">≡ 핸들로 다른 카테고리 이동 시 자동 변경</span>
-                            <button type="button" id="exitMoveModeBtn" class="shrink-0 px-3 py-1 rounded-lg bg-amber-500 hover:bg-amber-600 text-white text-xs font-semibold transition">완료</button>
+                        <!-- Move Mode Bar (fixed to viewport top like Excel freeze panes) -->
+                        <div id="moveModeBar" class="hidden fixed top-0 left-1/2 -translate-x-1/2 w-full sm:max-w-[430px] z-30 px-4 py-2.5 bg-amber-50/95 dark:bg-amber-950/95 backdrop-blur border-b-2 border-amber-400/70 dark:border-amber-700 shadow-lg flex items-center justify-between gap-2">
+                            <span class="text-xs font-bold text-amber-900 dark:text-amber-100">≡ 핸들로 다른 카테고리 이동 시 자동 변경</span>
+                            <button type="button" id="exitMoveModeBtn" class="shrink-0 px-3.5 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold shadow-sm transition">완료</button>
                         </div>
 
                         <!-- Categorized List -->
@@ -284,7 +284,7 @@
                     </div>
 
                     <div class="mt-auto pt-8 text-right">
-                        <button type="button" id="openChangelogBtn" class="text-[11px] font-medium text-stone-400 hover:text-stone-600 dark:hover:text-stone-200 underline decoration-dotted underline-offset-4 transition">v1.2.4</button>
+                        <button type="button" id="openChangelogBtn" class="text-[11px] font-medium text-stone-400 hover:text-stone-600 dark:hover:text-stone-200 underline decoration-dotted underline-offset-4 transition">v1.2.5</button>
                     </div>
                 </div>
             </div>
@@ -406,8 +406,8 @@
                 </header>
                 <div class="px-5 py-6 space-y-4">
                     <form id="changePwForm" autocomplete="off" class="space-y-3">
-                        <input type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore="true" data-form-type="other" id="newMasterPw1" placeholder="새 마스터 비밀번호 (숫자 4자 이상)" class="pin-masked w-full px-4 py-3 rounded-xl bg-white dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-sm outline-none focus:border-blue-500">
-                        <input type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore="true" data-form-type="other" id="newMasterPw2" placeholder="새 마스터 비밀번호 확인" class="pin-masked w-full px-4 py-3 rounded-xl bg-white dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-sm outline-none focus:border-blue-500">
+                        <input type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore="true" data-form-type="other" data-bwignore="true" name="km_pin_c9" id="newMasterPw1" placeholder="새 마스터 비밀번호 (숫자 4자 이상)" class="pin-masked w-full px-4 py-3 rounded-xl bg-white dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-sm outline-none focus:border-blue-500">
+                        <input type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore="true" data-form-type="other" data-bwignore="true" name="km_pin_d0" id="newMasterPw2" placeholder="새 마스터 비밀번호 확인" class="pin-masked w-full px-4 py-3 rounded-xl bg-white dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-sm outline-none focus:border-blue-500">
                         <button type="submit" class="w-full py-3 rounded-xl bg-stone-900 dark:bg-stone-100 text-white dark:text-stone-900 text-xs font-bold hover:opacity-90 transition">변경 및 재암호화</button>
                     </form>
                     <p class="text-[11px] text-stone-400 leading-relaxed">
@@ -439,7 +439,7 @@
 
     <!-- Detail Bottom Sheet / Modal -->
     <div id="detailModal" class="hidden fixed inset-0 z-40 flex items-end sm:items-center justify-center bg-black/50 p-0 sm:p-4">
-        <div class="w-full sm:max-w-[400px] bg-white dark:bg-stone-900 rounded-t-3xl sm:rounded-3xl border border-stone-200 dark:border-stone-800 shadow-2xl p-5 max-h-[90vh] overflow-y-auto fade-up">
+        <div class="w-full sm:max-w-[400px] bg-white dark:bg-stone-900 rounded-t-3xl sm:rounded-3xl border border-stone-200 dark:border-stone-800 shadow-2xl p-5 max-h-[90vh] overflow-y-auto overscroll-contain fade-up">
             <div class="flex items-center justify-between gap-3 mb-4">
                 <div class="flex items-center gap-3 min-w-0">
                     <div id="detailIconWrap" class="w-10 h-10 rounded-full shrink-0 overflow-hidden flex items-center justify-center"></div>
@@ -622,7 +622,7 @@
 
         <!-- Version Changelog Modal (해마 일기 동일 양식, 최근 5개) -->
     <div id="changelogModal" class="hidden fixed inset-0 z-[55] flex items-center justify-center bg-black/50 p-4">
-        <div class="w-full max-w-[380px] bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 shadow-2xl p-5 max-h-[82vh] flex flex-col fade-up">
+        <div class="w-full max-w-[380px] bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 shadow-2xl p-5 max-h-[82vh] flex flex-col overscroll-contain fade-up">
             <div class="flex items-center justify-between mb-3 shrink-0">
                 <div>
                     <h3 class="text-base font-bold">버전 기록</h3>
@@ -632,7 +632,7 @@
                     <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
                 </button>
             </div>
-            <div id="changelogList" class="space-y-2.5 overflow-y-auto pr-0.5"></div>
+            <div id="changelogList" class="space-y-2.5 overflow-y-auto overscroll-contain pr-0.5"></div>
         </div>
     </div>
 
@@ -643,10 +643,17 @@
 
             const VAULT_KEY = 'keymemo_vault_v1';
             const VAULT_BACKUP_KEY = 'keymemo_vault_prev_backup_v1';
-            const APP_VERSION = 'v1.2.4';
+            const APP_VERSION = 'v1.2.5';
             const APP_CHANGELOG = [
+                { version: 'v1.2.5', date: '2026-12-27', items: [
+                    '다크 모드 시 맨 위 상태바(시계 영역) 색상을 어둡게 동기화',
+                    '카테고리 구분 헤더에 강조 바·배경색·건수 배지를 넣어 가독성 강화',
+                    '위치 이동 완료 바를 화면 상단에 고정해 스크롤 내려도 바로 누를 수 있도록 개선',
+                    '계정 추가·상세 모달 열 때 뒷배경 목록 스크롤 잠금(overscroll 차단)',
+                    '마스터 비밀번호 입력창 자동완성 억제 속성 추가 강화'
+                ]},
                 { version: 'v1.2.4', date: '2026-12-27', items: [
-                    '브라우저·설치 팝업 아이콘 캐시 무효화(?v=1.2.4) 적용으로 새 아이콘 즉시 반영'
+                    '브라우저·설치 팝업 아이콘 캐시 무효화(?v=1.2.5) 적용으로 새 아이콘 즉시 반영'
                 ]},
                 { version: 'v1.2.3', date: '2026-12-27', items: [
                     '앱 아이콘(192·512px)을 짙은 블루 톤 투명 배경 버전으로 교체'
@@ -1077,12 +1084,18 @@
                 el('driveFileNameLabel').textContent = state.prefs.driveFileName || 'keymemo-vault-encrypted.json';
             }
             function savePrefs() { lsSet(PREF_KEY, JSON.stringify(state.prefs)); }
+            function syncThemeColor() {
+                const isDark = document.documentElement.classList.contains('dark');
+                const m = document.querySelector('meta[name="theme-color"]');
+                if (m) m.setAttribute('content', isDark ? '#1C1917' : '#FAF9F6');
+            }
             function applyTheme(theme) {
                 const isDark = theme === 'dark';
                 document.documentElement.classList.toggle('dark', isDark);
                 state.prefs.theme = isDark ? 'dark' : 'light';
                 const dm = el('darkModeToggle');
                 if (dm) dm.checked = isDark;
+                syncThemeColor();
             }
             function toggleTheme() { applyTheme(state.prefs.theme === 'dark' ? 'light' : 'dark'); savePrefs(); }
 
@@ -1099,9 +1112,9 @@
                 el('confirmMessage').textContent = message;
                 el('confirmOkBtn').textContent = okLabel || '확인';
                 state.confirmCallback = onOk;
-                el('confirmModal').classList.remove('hidden');
+                el('confirmModal').classList.remove('hidden'); syncBodyScrollLock();
             }
-            function closeConfirm() { el('confirmModal').classList.add('hidden'); state.confirmCallback = null; }
+            function closeConfirm() { el('confirmModal').classList.add('hidden'); state.confirmCallback = null; syncBodyScrollLock(); }
 
             async function copyText(text, label) {
                 if (!text) return showToast('복사할 내용이 없습니다.');
@@ -1221,6 +1234,7 @@
                 const activeEntries = state.entries.filter(item => !item.deletedAt);
                 el('searchInput').placeholder = `비밀번호 ${activeEntries.length}개 검색`;
                 el('moveModeBar').classList.toggle('hidden', !state.reorderMode);
+                el('viewMain').classList.toggle('pt-12', Boolean(state.reorderMode));
 
                 const filtered = q
                     ? activeEntries.filter(item => [item.name, item.username, item.url, item.category, item.memo, (item.tags || []).join(' ')].join(' ').toLowerCase().includes(q))
@@ -1279,10 +1293,17 @@
                             </button>
                         </div>`;
                     }).join('');
+                    const isFavGrp = g.key === '__fav__';
+                    const accentCls = isFavGrp
+                        ? 'bg-amber-500/15 dark:bg-amber-900/35 border-l-4 border-amber-500 text-amber-800 dark:text-amber-200'
+                        : 'bg-blue-50/90 dark:bg-slate-800/95 border-l-4 border-blue-500 dark:border-blue-400 text-blue-900 dark:text-blue-200';
+                    const badgeCls = isFavGrp
+                        ? 'bg-amber-500/20 text-amber-800 dark:text-amber-200'
+                        : 'bg-blue-500/15 dark:bg-blue-400/20 text-blue-700 dark:text-blue-200';
                     return `<section data-group-section="${escapeHtml(g.key)}" class="${secDiv}">
-                        <div class="px-4 py-1.5 bg-stone-50/90 dark:bg-stone-800/40 border-b border-stone-200/80 dark:border-stone-800 flex items-center justify-between">
-                            <span class="text-[11px] font-bold tracking-wide text-stone-500 dark:text-stone-400">${escapeHtml(g.label)}</span>
-                            <span class="text-[11px] font-medium text-stone-400">${g.list.length}</span>
+                        <div class="px-3.5 py-2 border-y border-stone-200/80 dark:border-stone-700/80 flex items-center justify-between ${accentCls}">
+                            <span class="text-[12px] font-extrabold tracking-wide">${escapeHtml(g.label)}</span>
+                            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${badgeCls}">${g.list.length}</span>
                         </div>
                         <div data-group-list="${escapeHtml(g.key)}">${rows}</div>
                     </section>`;
@@ -1291,6 +1312,15 @@
             }
 
             // Detail modal
+            function syncBodyScrollLock() {
+                const anyOpen = ['detailModal', 'entryModal', 'confirmModal', 'changelogModal'].some(mid => {
+                    const node = el(mid);
+                    return node && !node.classList.contains('hidden');
+                });
+                document.documentElement.classList.toggle('overflow-hidden', anyOpen);
+                document.body.classList.toggle('overflow-hidden', anyOpen);
+                document.body.classList.toggle('overscroll-none', anyOpen);
+            }
             function openDetailModal(id) {
                 const item = state.entries.find(x => x.id === id);
                 if (!item) return;
@@ -1316,9 +1346,9 @@
                     tw.innerHTML = item.tags.map(t => `<span class="px-2 py-0.5 rounded-full bg-stone-100 dark:bg-stone-800 text-[11px] font-medium text-stone-500 dark:text-stone-400">#${escapeHtml(t)}</span>`).join('');
                     tw.classList.remove('hidden');
                 } else tw.classList.add('hidden');
-                el('detailModal').classList.remove('hidden');
+                el('detailModal').classList.remove('hidden'); syncBodyScrollLock();
             }
-            function closeDetailModal() { el('detailModal').classList.add('hidden'); state.currentDetailId = null; state.detailShowPw = false; }
+            function closeDetailModal() { el('detailModal').classList.add('hidden'); state.currentDetailId = null; state.detailShowPw = false; syncBodyScrollLock(); }
 
             // Add / Edit modal
             function openEntryModal(entry) {
@@ -1343,10 +1373,10 @@
                     el('entryIdInput').value = '';
                     populateCategorySelect('게임');
                 }
-                el('entryModal').classList.remove('hidden');
+                el('entryModal').classList.remove('hidden'); syncBodyScrollLock();
                 setTimeout(() => el('entryNameInput').focus(), 40);
             }
-            function closeEntryModal() { el('entryModal').classList.add('hidden'); }
+            function closeEntryModal() { el('entryModal').classList.add('hidden'); syncBodyScrollLock(); }
             function generatePassword() {
                 const len = Number(el('genLenRange').value || 16);
                 let chars = '';
@@ -1735,7 +1765,7 @@
             }
             function popNav() {
                 if (!el('confirmModal').classList.contains('hidden')) { closeConfirm(); return true; }
-                if (!el('changelogModal').classList.contains('hidden')) { el('changelogModal').classList.add('hidden'); return true; }
+                if (!el('changelogModal').classList.contains('hidden')) { el('changelogModal').classList.add('hidden'); syncBodyScrollLock(); return true; }
                 if (!el('entryModal').classList.contains('hidden')) { closeEntryModal(); return true; }
                 if (!el('detailModal').classList.contains('hidden')) { closeDetailModal(); return true; }
                 if (state.reorderMode) { state.reorderMode = false; renderList(); showToast('순서 저장을 완료했습니다.'); return true; }
@@ -2158,11 +2188,11 @@
                         </ul>
                     </div>
                 `).join('');
-                el('changelogModal').classList.remove('hidden');
+                el('changelogModal').classList.remove('hidden'); syncBodyScrollLock();
             }
             el('openChangelogBtn').addEventListener('click', openChangelogModal);
             el('closeChangelogBtn').addEventListener('click', () => el('changelogModal').classList.add('hidden'));
-            el('changelogModal').addEventListener('click', (e) => { if (e.target === el('changelogModal')) el('changelogModal').classList.add('hidden'); });
+            el('changelogModal').addEventListener('click', (e) => { if (e.target === el('changelogModal')) el('changelogModal').classList.add('hidden'); syncBodyScrollLock(); });
 
             // Auto-lock & shortcuts
             ['click', 'keydown', 'touchstart'].forEach(ev => document.addEventListener(ev, () => { if (state.unlocked) resetAutoLock(); }, { passive: true }));
