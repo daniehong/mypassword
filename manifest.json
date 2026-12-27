@@ -1,7 +1,7 @@
 {
   "id": "./",
-  "name": "키메모 — 암호화 비밀번호 메모장",
-  "short_name": "키메모",
+  "name": "Mypassword",
+  "short_name": "Mypassword",
   "description": "로컬 AES-256 암호화 비밀번호 메모장",
   "start_url": "./",
   "scope": "./",
