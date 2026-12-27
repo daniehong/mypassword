@@ -50,6 +50,7 @@
         .dark .haema-switch input:checked + .haema-slider { background: #f59e0b; }
         .haema-switch input:checked + .haema-slider::before { transform: translateX(20px); }
         .dark .haema-slider { background: #44403c; }
+            .pin-masked { -webkit-text-security: disc; text-security: disc; }
     </style>
     <meta name="theme-color" content="#FAF9F6">
     <meta name="apple-mobile-web-app-capable" content="yes">
@@ -89,13 +90,13 @@
                 처음 한 번만 <strong>마스터 비밀번호</strong>를 설정하시면 모든 계정이 암호화되어 저장됩니다. 잊어버리시면 복구할 수 없으니 꼭 기억해주세요.
             </div>
 
-            <form id="unlockForm" class="space-y-3">
+            <form id="unlockForm" autocomplete="off" class="space-y-3">
                 <div>
                     <label for="masterPwInput" class="block text-xs font-semibold text-stone-600 dark:text-stone-300 mb-1.5" id="masterPwLabel">마스터 비밀번호</label>
                     <div class="relative">
-                        <input type="password" id="masterPwInput" autocomplete="current-password" required
+                        <input type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore="true" data-form-type="other" id="masterPwInput" required
                             placeholder="비밀번호 입력"
-                            class="w-full pr-11 px-4 py-3 rounded-2xl bg-white dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-sm outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500">
+                            class="pin-masked w-full pr-11 px-4 py-3 rounded-2xl bg-white dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-sm outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500">
                         <button type="button" id="toggleMasterPwBtn" class="absolute right-2.5 top-1/2 -translate-y-1/2 p-1.5 text-stone-400 hover:text-stone-700 dark:hover:text-stone-200" aria-label="비밀번호 표시">
                             <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
                         </button>
@@ -104,9 +105,9 @@
 
                 <div id="confirmPwWrap" class="hidden">
                     <label for="masterPwConfirm" class="block text-xs font-semibold text-stone-600 dark:text-stone-300 mb-1.5">마스터 비밀번호 확인</label>
-                    <input type="password" id="masterPwConfirm" autocomplete="new-password"
+                    <input type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore="true" data-form-type="other" id="masterPwConfirm"
                         placeholder="한 번 더 입력"
-                        class="w-full px-4 py-3 rounded-2xl bg-white dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-sm outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500">
+                        class="pin-masked w-full px-4 py-3 rounded-2xl bg-white dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-sm outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500">
                 </div>
 
                 <p id="lockError" class="hidden text-xs font-medium text-rose-600 dark:text-rose-400 px-1"></p>
@@ -283,7 +284,7 @@
                     </div>
 
                     <div class="mt-auto pt-8 text-right">
-                        <button type="button" id="openChangelogBtn" class="text-[11px] font-medium text-stone-400 hover:text-stone-600 dark:hover:text-stone-200 underline decoration-dotted underline-offset-4 transition">v1.2.1</button>
+                        <button type="button" id="openChangelogBtn" class="text-[11px] font-medium text-stone-400 hover:text-stone-600 dark:hover:text-stone-200 underline decoration-dotted underline-offset-4 transition">v1.2.2</button>
                     </div>
                 </div>
             </div>
@@ -404,9 +405,9 @@
                     <span class="w-8"></span>
                 </header>
                 <div class="px-5 py-6 space-y-4">
-                    <form id="changePwForm" class="space-y-3">
-                        <input type="password" id="newMasterPw1" placeholder="새 마스터 비밀번호 (4자 이상)" class="w-full px-4 py-3 rounded-xl bg-white dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-sm outline-none focus:border-blue-500">
-                        <input type="password" id="newMasterPw2" placeholder="새 마스터 비밀번호 확인" class="w-full px-4 py-3 rounded-xl bg-white dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-sm outline-none focus:border-blue-500">
+                    <form id="changePwForm" autocomplete="off" class="space-y-3">
+                        <input type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore="true" data-form-type="other" id="newMasterPw1" placeholder="새 마스터 비밀번호 (숫자 4자 이상)" class="pin-masked w-full px-4 py-3 rounded-xl bg-white dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-sm outline-none focus:border-blue-500">
+                        <input type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore="true" data-form-type="other" id="newMasterPw2" placeholder="새 마스터 비밀번호 확인" class="pin-masked w-full px-4 py-3 rounded-xl bg-white dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-sm outline-none focus:border-blue-500">
                         <button type="submit" class="w-full py-3 rounded-xl bg-stone-900 dark:bg-stone-100 text-white dark:text-stone-900 text-xs font-bold hover:opacity-90 transition">변경 및 재암호화</button>
                     </form>
                     <p class="text-[11px] text-stone-400 leading-relaxed">
@@ -642,8 +643,12 @@
 
             const VAULT_KEY = 'keymemo_vault_v1';
             const VAULT_BACKUP_KEY = 'keymemo_vault_prev_backup_v1';
-            const APP_VERSION = 'v1.2.1';
+            const APP_VERSION = 'v1.2.2';
             const APP_CHANGELOG = [
+                { version: 'v1.2.2', date: '2026-12-27', items: [
+                    '마스터 비밀번호 입력·변경 창에서 모바일 숫자 패드가 바로 뜨도록 개선',
+                    '브라우저 비밀번호 자동완성 및 키보드 위 열쇠 아이콘 표시 방지'
+                ]},
                 { version: 'v1.2.1', date: '2026-12-27', items: [
                     '마스터 비밀번호 변경 시 Google Drive 자동 재업로드 및 미연동 경고 추가',
                     '잠금 화면 백업 불러오기·드라이브 복원 시 덮어쓰기 확인창 및 직전 원본 임시 보관',
@@ -1166,7 +1171,7 @@
                 el('unlockSubmitBtn').textContent = isCorrupt ? '손상 보호 잠금 중' : (isNew ? '금고 만들고 시작하기' : '잠금 해제');
                 el('masterPwInput').value = '';
                 el('masterPwConfirm').value = '';
-                el('masterPwInput').type = 'password';
+                el('masterPwInput').classList.add('pin-masked'); el('masterPwConfirm').classList.add('pin-masked');
                 if (isCorrupt) {
                     el('lockError').textContent = '저장된 금고 데이터가 손상되어 원본을 보호 중입니다. 아래 "손상 원본 백업"으로 내려받은 뒤 백업 파일 불러오기 또는 초기화를 진행해주세요.';
                     el('lockError').classList.remove('hidden');
@@ -1646,7 +1651,7 @@
             }
 
             // Events
-            el('toggleMasterPwBtn').addEventListener('click', () => { const i = el('masterPwInput'); i.type = i.type === 'password' ? 'text' : 'password'; });
+            el('toggleMasterPwBtn').addEventListener('click', () => { el('masterPwInput').classList.toggle('pin-masked'); });
             el('lockThemeBtn').addEventListener('click', toggleTheme);
             el('darkModeToggle').addEventListener('change', (e) => { applyTheme(e.target.checked ? 'dark' : 'light'); savePrefs(); });
             el('lockNowBtn').addEventListener('click', lockVault);
