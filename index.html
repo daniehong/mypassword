@@ -56,9 +56,9 @@
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="default">
     <meta name="apple-mobile-web-app-title" content="키메모">
-    <link rel="manifest" href="./manifest.json">
-    <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
-    <link rel="apple-touch-icon" href="./icon-192.png">
+    <link rel="manifest" href="./manifest.json?v=1.2.4">
+    <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png?v=1.2.4">
+    <link rel="apple-touch-icon" href="./icon-192.png?v=1.2.4">
 </head>
 <body class="bg-[#ECEBE6] text-stone-900 dark:bg-stone-950 dark:text-stone-100 min-h-screen font-sans antialiased">
 
@@ -284,7 +284,7 @@
                     </div>
 
                     <div class="mt-auto pt-8 text-right">
-                        <button type="button" id="openChangelogBtn" class="text-[11px] font-medium text-stone-400 hover:text-stone-600 dark:hover:text-stone-200 underline decoration-dotted underline-offset-4 transition">v1.2.2</button>
+                        <button type="button" id="openChangelogBtn" class="text-[11px] font-medium text-stone-400 hover:text-stone-600 dark:hover:text-stone-200 underline decoration-dotted underline-offset-4 transition">v1.2.4</button>
                     </div>
                 </div>
             </div>
@@ -643,8 +643,14 @@
 
             const VAULT_KEY = 'keymemo_vault_v1';
             const VAULT_BACKUP_KEY = 'keymemo_vault_prev_backup_v1';
-            const APP_VERSION = 'v1.2.2';
+            const APP_VERSION = 'v1.2.4';
             const APP_CHANGELOG = [
+                { version: 'v1.2.4', date: '2026-12-27', items: [
+                    '브라우저·설치 팝업 아이콘 캐시 무효화(?v=1.2.4) 적용으로 새 아이콘 즉시 반영'
+                ]},
+                { version: 'v1.2.3', date: '2026-12-27', items: [
+                    '앱 아이콘(192·512px)을 짙은 블루 톤 투명 배경 버전으로 교체'
+                ]},
                 { version: 'v1.2.2', date: '2026-12-27', items: [
                     '마스터 비밀번호 입력·변경 창에서 모바일 숫자 패드가 바로 뜨도록 개선',
                     '브라우저 비밀번호 자동완성 및 키보드 위 열쇠 아이콘 표시 방지'
@@ -2214,7 +2220,7 @@
 
         if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
             window.addEventListener('load', () => {
-                navigator.serviceWorker.register('./sw.js').catch(() => {});
+                navigator.serviceWorker.register('./sw.js?v=1.2.4').catch(() => {});
             });
         }
     })();
