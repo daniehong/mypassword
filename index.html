@@ -4,6 +4,13 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>키메모 — 암호화 비밀번호 메모장</title>
+    <meta name="theme-color" content="#FAF9F6">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <meta name="apple-mobile-web-app-title" content="키메모">
+    <link rel="manifest" href="./manifest.json">
+    <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
+    <link rel="apple-touch-icon" href="./icon-192.png">
     <script src="https://cdn.tailwindcss.com/3.4.17"></script>
     <script>
         tailwind.config = {
@@ -60,6 +67,7 @@
                         <p class="text-xs text-stone-500 dark:text-stone-400">로컬 AES-256 암호화 비밀번호 메모장</p>
                     </div>
                 </div>
+                <button type="button" id="installAppBtn" class="hidden px-3 py-2 rounded-full text-[11px] font-semibold bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 hover:opacity-85 transition" aria-label="앱 설치">앱 설치</button>
                 <button type="button" id="lockThemeBtn" class="p-2 rounded-xl text-stone-500 hover:bg-stone-100 dark:hover:bg-stone-800 transition" aria-label="테마 전환">
                     <svg class="w-5 h-5 dark:hidden" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"/></svg>
                     <svg class="w-5 h-5 hidden dark:block" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"/></svg>
@@ -74,7 +82,7 @@
                 <div>
                     <label for="masterPwInput" class="block text-xs font-semibold text-stone-600 dark:text-stone-300 mb-1.5" id="masterPwLabel">마스터 비밀번호</label>
                     <div class="relative">
-                        <input type="password" id="masterPwInput" autocomplete="current-password" required
+                        <input type="password" id="masterPwInput" autocomplete="current-password" inputmode="numeric" pattern="[0-9]*" enterkeyhint="go" required
                             placeholder="비밀번호 입력"
                             class="w-full pr-11 px-4 py-3 rounded-2xl bg-stone-100 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-sm outline-none focus:ring-2 focus:ring-amber-500/50 focus:border-amber-500">
                         <button type="button" id="toggleMasterPwBtn" class="absolute right-2.5 top-1/2 -translate-y-1/2 p-1.5 text-stone-400 hover:text-stone-700 dark:hover:text-stone-200" aria-label="비밀번호 표시">
@@ -85,7 +93,7 @@
 
                 <div id="confirmPwWrap" class="hidden">
                     <label for="masterPwConfirm" class="block text-xs font-semibold text-stone-600 dark:text-stone-300 mb-1.5">마스터 비밀번호 확인</label>
-                    <input type="password" id="masterPwConfirm" autocomplete="new-password"
+                    <input type="password" id="masterPwConfirm" autocomplete="new-password" inputmode="numeric" pattern="[0-9]*" enterkeyhint="done"
                         placeholder="한 번 더 입력"
                         class="w-full px-4 py-3 rounded-2xl bg-stone-100 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-sm outline-none focus:ring-2 focus:ring-amber-500/50 focus:border-amber-500">
                 </div>
@@ -2254,5 +2262,45 @@
             renderLockScreen();
         })();
     </script>
+
+    <script>
+    // 키메모 PWA 설치 및 서비스 워커 등록
+    (() => {
+        const installBtn = document.getElementById('installAppBtn');
+        let installPrompt = null;
+        const isStandalone = window.matchMedia('(display-mode: standalone)').matches ||
+            window.navigator.standalone === true;
+
+        if (!isStandalone && installBtn) {
+            installBtn.classList.remove('hidden');
+            window.addEventListener('beforeinstallprompt', (event) => {
+                event.preventDefault();
+                installPrompt = event;
+                installBtn.textContent = '앱 설치';
+            });
+            installBtn.addEventListener('click', async () => {
+                if (installPrompt) {
+                    installPrompt.prompt();
+                    await installPrompt.userChoice;
+                    installPrompt = null;
+                    installBtn.classList.add('hidden');
+                } else {
+                    const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent);
+                    alert(isIOS
+                        ? "Safari 하단의 공유 버튼을 누른 뒤 '홈 화면에 추가'를 선택해주세요."
+                        : "브라우저 메뉴(⋮)에서 '앱 설치' 또는 '홈 화면에 추가'를 선택해주세요. HTTPS로 접속해야 설치할 수 있습니다.");
+                }
+            });
+            window.addEventListener('appinstalled', () => installBtn.classList.add('hidden'));
+        }
+
+        if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+            window.addEventListener('load', () => {
+                navigator.serviceWorker.register('./sw.js').catch(err => console.warn('서비스 워커 등록 실패:', err));
+            });
+        }
+    })();
+    </script>
+
 </body>
 </html>
