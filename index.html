@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>키메모 — 암호화 비밀번호 메모장</title>
+    <title>Mypassword</title>
     <script src="https://cdn.tailwindcss.com/3.4.17"></script>
     <script>
         tailwind.config = {
@@ -55,8 +55,8 @@
     <meta name="theme-color" content="#FAF9F6">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="default">
-    <meta name="apple-mobile-web-app-title" content="키메모">
-    <link rel="manifest" href="./manifest.json?v=1.2.4">
+    <meta name="apple-mobile-web-app-title" content="Mypassword">
+    <link rel="manifest" href="./manifest.json?v=1.2.5">
     <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png?v=1.2.4">
     <link rel="apple-touch-icon" href="./icon-192.png?v=1.2.4">
 </head>
@@ -2220,7 +2220,7 @@
 
         if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
             window.addEventListener('load', () => {
-                navigator.serviceWorker.register('./sw.js?v=1.2.4').catch(() => {});
+                navigator.serviceWorker.register('./sw.js?v=1.2.5').catch(() => {});
             });
         }
     })();
