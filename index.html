@@ -56,9 +56,9 @@
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="default">
     <meta name="apple-mobile-web-app-title" content="키메모">
-    <link rel="manifest" href="./manifest.json?v=1.2.5">
-    <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png?v=1.2.5">
-    <link rel="apple-touch-icon" href="./icon-192.png?v=1.2.5">
+    <link rel="manifest" href="./manifest.json?v=1.2.6">
+    <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png?v=1.2.6">
+    <link rel="apple-touch-icon" href="./icon-192.png?v=1.2.6">
 </head>
 <body class="bg-[#ECEBE6] text-stone-900 dark:bg-stone-950 dark:text-stone-100 min-h-screen font-sans antialiased">
 
@@ -284,7 +284,7 @@
                     </div>
 
                     <div class="mt-auto pt-8 text-right">
-                        <button type="button" id="openChangelogBtn" class="text-[11px] font-medium text-stone-400 hover:text-stone-600 dark:hover:text-stone-200 underline decoration-dotted underline-offset-4 transition">v1.2.5</button>
+                        <button type="button" id="openChangelogBtn" class="text-[11px] font-medium text-stone-400 hover:text-stone-600 dark:hover:text-stone-200 underline decoration-dotted underline-offset-4 transition">v1.2.6</button>
                     </div>
                 </div>
             </div>
@@ -643,8 +643,13 @@
 
             const VAULT_KEY = 'keymemo_vault_v1';
             const VAULT_BACKUP_KEY = 'keymemo_vault_prev_backup_v1';
-            const APP_VERSION = 'v1.2.5';
+            const APP_VERSION = 'v1.2.6';
             const APP_CHANGELOG = [
+                { version: 'v1.2.6', date: '2026-12-31', items: [
+                    'Google 로그인 시 이메일(login_hint) 자동 기억으로 계정 선택창 생략',
+                    'prompt: "" 무음 갱신 우선 시도 및 토큰 만료 5분 전 선제 자동 갱신 추가',
+                    '로그인 팝업 취소·차단 시 무한 대기 방지(error_callback) 추가'
+                ]},
                 { version: 'v1.2.5', date: '2026-12-27', items: [
                     '다크 모드 시 맨 위 상태바(시계 영역) 색상을 어둡게 동기화',
                     '카테고리 구분 헤더에 강조 바·배경색·건수 배지를 넣어 가독성 강화',
@@ -653,7 +658,7 @@
                     '마스터 비밀번호 입력창 자동완성 억제 속성 추가 강화'
                 ]},
                 { version: 'v1.2.4', date: '2026-12-27', items: [
-                    '브라우저·설치 팝업 아이콘 캐시 무효화(?v=1.2.5) 적용으로 새 아이콘 즉시 반영'
+                    '브라우저·설치 팝업 아이콘 캐시 무효화(?v=1.2.6) 적용으로 새 아이콘 즉시 반영'
                 ]},
                 { version: 'v1.2.3', date: '2026-12-27', items: [
                     '앱 아이콘(192·512px)을 짙은 블루 톤 투명 배경 버전으로 교체'
@@ -1486,6 +1491,67 @@
                     document.head.appendChild(s);
                 });
             }
+            let driveSilentRefreshTimer = 0;
+            async function cacheDriveEmailHint(token) {
+                try {
+                    const res = await fetch('https://www.googleapis.com/drive/v3/about?fields=user(emailAddress)', {
+                        headers: { Authorization: `Bearer ${token}` }
+                    });
+                    if (!res.ok) return;
+                    const data = await res.json();
+                    const email = data && data.user && data.user.emailAddress ? String(data.user.emailAddress).trim() : '';
+                    if (email && email !== state.prefs.driveLoginHint) {
+                        state.prefs.driveLoginHint = email;
+                        savePrefs();
+                    }
+                } catch (e) {}
+            }
+            function scheduleDriveSilentRefresh(expiresInSec) {
+                clearTimeout(driveSilentRefreshTimer);
+                const ms = Math.max(60000, ((expiresInSec || 3600) - 300) * 1000); // 만료 5분 전 선제 갱신
+                driveSilentRefreshTimer = setTimeout(() => {
+                    if (state.unlocked && state.prefs.driveLoginHint) {
+                        requestDriveTokenOnce(false, true).catch(() => {});
+                    }
+                }, ms);
+            }
+            function requestDriveTokenOnce(interactive, useSilentPrompt) {
+                const clientId = (el('driveClientIdInput').value || state.prefs.driveClientId || '').trim();
+                if (!clientId) { showView('backup'); el('driveClientIdInput').focus(); return Promise.reject(new Error('NO_CLIENT_ID')); }
+                const hint = (state.prefs.driveLoginHint || '').trim();
+                const promptMode = useSilentPrompt ? '' : (interactive && !hint ? 'select_account' : '');
+                return new Promise((resolve, reject) => {
+                    let settled = false;
+                    const done = (fn, val) => { if (!settled) { settled = true; fn(val); } };
+                    try {
+                        const cfg = {
+                            client_id: clientId,
+                            scope: 'https://www.googleapis.com/auth/drive.file',
+                            callback: (resp) => {
+                                if (resp && resp.access_token) {
+                                    state.drive.token = resp.access_token;
+                                    const expSec = resp.expires_in || 3600;
+                                    state.drive.tokenExp = Date.now() + (expSec * 1000);
+                                    updateSyncStatusText();
+                                    cacheDriveEmailHint(resp.access_token);
+                                    scheduleDriveSilentRefresh(expSec);
+                                    done(resolve, resp.access_token);
+                                } else {
+                                    done(reject, new Error((resp && resp.error) || 'TOKEN_FAIL'));
+                                }
+                            },
+                            error_callback: (err) => {
+                                done(reject, new Error((err && err.type) || 'POPUP_ERROR'));
+                            }
+                        };
+                        if (hint) cfg.hint = hint;
+                        const tc = window.google.accounts.oauth2.initTokenClient(cfg);
+                        const req = { prompt: promptMode };
+                        if (hint) req.hint = hint;
+                        tc.requestAccessToken(req);
+                    } catch (err) { done(reject, err); }
+                });
+            }
             async function ensureDriveToken(interactive) {
                 const clientId = (el('driveClientIdInput').value || state.prefs.driveClientId || '').trim();
                 if (!clientId) { showView('backup'); el('driveClientIdInput').focus(); throw new Error('NO_CLIENT_ID'); }
@@ -1495,23 +1561,14 @@
                 savePrefs();
                 if (state.drive.token && state.drive.tokenExp > Date.now() + 60000) return state.drive.token;
                 await loadGisScript();
-                return new Promise((resolve, reject) => {
+                if (interactive && state.prefs.driveLoginHint) {
                     try {
-                        const tc = window.google.accounts.oauth2.initTokenClient({
-                            client_id: clientId,
-                            scope: 'https://www.googleapis.com/auth/drive.file',
-                            callback: (resp) => {
-                                if (resp && resp.access_token) {
-                                    state.drive.token = resp.access_token;
-                                    state.drive.tokenExp = Date.now() + ((resp.expires_in || 3600) * 1000);
-                                    updateSyncStatusText();
-                                    resolve(resp.access_token);
-                                } else reject(new Error('TOKEN_FAIL'));
-                            }
-                        });
-                        tc.requestAccessToken({ prompt: interactive ? 'select_account' : '' });
-                    } catch (err) { reject(err); }
-                });
+                        return await requestDriveTokenOnce(false, true);
+                    } catch (e) {
+                        return await requestDriveTokenOnce(true, false);
+                    }
+                }
+                return await requestDriveTokenOnce(interactive, !interactive);
             }
             function setSyncBusy(busy) {
                 state.drive.syncing = busy;
@@ -2250,7 +2307,7 @@
 
         if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
             window.addEventListener('load', () => {
-                navigator.serviceWorker.register('./sw.js?v=1.2.5').catch(() => {});
+                navigator.serviceWorker.register('./sw.js?v=1.2.6').catch(() => {});
             });
         }
     })();
